@@ -1,7 +1,17 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
 import { Bell, LogOut, UserCircle2 } from "lucide-react";
+import { useAuth } from "../auth/AuthContext";
 
 export default function TopHeader() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate("/auth/login", { replace: true });
+  };
+
   return (
     <header className="h-16 border-b bg-white flex items-center justify-between px-6">
       {/* Brand */}
@@ -29,10 +39,14 @@ export default function TopHeader() {
             <UserCircle2 size={20} />
           </div>
           <div className="leading-tight">
-            <div className="text-sm font-medium text-gray-900">John Admin</div>
-            <div className="text-xs text-gray-500">Admin</div>
+            <div className="text-sm font-medium text-gray-900">{user?.name || "User"}</div>
+            <div className="text-xs text-gray-500">{user?.role || "Unknown"}</div>
           </div>
-          <button className="h-9 w-9 rounded-full hover:bg-gray-100 grid place-items-center text-gray-600">
+          <button
+            onClick={handleLogout}
+            className="h-9 w-9 rounded-full hover:bg-gray-100 grid place-items-center text-gray-600"
+            title="Logout"
+          >
             <LogOut size={18} />
           </button>
         </div>

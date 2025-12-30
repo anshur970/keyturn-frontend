@@ -1,5 +1,7 @@
-import React, { createContext, useContext, useMemo, useState } from "react";
+import React, { createContext, useContext, useMemo, useState, useEffect } from "react";
 import { ROLES } from "./roles";
+import { db } from "../api/db";
+import { seedIfEmpty } from "../api/seed";
 
 const AuthContext = createContext(null);
 
@@ -23,16 +25,19 @@ function writeSession(session) {
   }
 }
 
+// Simple token generator (in production, use JWT or similar)
+function generateToken() {
+  return `token_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+}
+
 export function AuthProvider({ children }) {
   const existing = readSession();
+  const [session, setSession] = useState(existing);
 
-  // Demo session fallback (so UI works immediately)
-  const [session, setSession] = useState(
-    existing || {
-      token: "demo-token",
-      user: { id: "u1", name: "John Admin", email: "admin@keyturn.dev", role: ROLES.ADMIN },
-    }
-  );
+  // Seed database on first load if empty
+  useEffect(() => {
+    seedIfEmpty();
+  }, []);
 
   const value = useMemo(() => {
     const user = session?.user || null;
@@ -44,23 +49,64 @@ export function AuthProvider({ children }) {
       isAuthed: Boolean(user && token),
 
       login: async ({ email, password }) => {
-        // TODO: Replace with API call
-        // demo behavior:
+        // Find user by email
+        const user = db.users.findByEmail(email);
+        
+        if (!user) {
+          throw new Error("Invalid email or password");
+        }
+
+        // Check password (in production, use hashed passwords)
+        if (user.password !== password) {
+          throw new Error("Invalid email or password");
+        }
+
+        // Create session
         const next = {
-          token: "demo-token",
-          user: { id: "u1", name: "John Admin", email, role: ROLES.ADMIN },
+          token: generateToken(),
+          user: {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+          },
         };
+        
         setSession(next);
         writeSession(next);
         return next;
       },
 
       register: async ({ name, email, password, role }) => {
-        // TODO: Replace with API call
+        // Check if user already exists
+        const existing = db.users.findByEmail(email);
+        if (existing) {
+          throw new Error("Email already registered");
+        }
+
+        // Validate role - only allow Customer or Agent during registration
+        // Admin role should only be assigned by existing admins
+        const validRole = role === ROLES.AGENT ? ROLES.AGENT : ROLES.CUSTOMER;
+
+        // Create user
+        const created = db.users.create({
+          name,
+          email,
+          password, // In production, hash this password
+          role: validRole,
+        });
+
+        // Auto-login after registration
         const next = {
-          token: "demo-token",
-          user: { id: "u2", name, email, role: role || ROLES.CUSTOMER },
+          token: generateToken(),
+          user: {
+            id: created.id,
+            name: created.name,
+            email: created.email,
+            role: created.role,
+          },
         };
+        
         setSession(next);
         writeSession(next);
         return next;

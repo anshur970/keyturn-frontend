@@ -1,15 +1,40 @@
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { LogIn } from "lucide-react";
+import { useAuth } from "../../auth/AuthContext";
 
 export default function Login() {
   const [form, setForm] = useState({ email: "", password: "" });
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const { login, isAuthed } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  // Redirect if already logged in
+  useEffect(() => {
+    if (isAuthed) {
+      navigate("/dashboard", { replace: true });
+    }
+  }, [isAuthed, navigate]);
+  
   const set = (k, v) => setForm((s) => ({ ...s, [k]: v }));
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    // TODO: dispatch(loginThunk(form))
-    console.log("Login:", form);
+    setError("");
+    setLoading(true);
+
+    try {
+      await login(form);
+      // Redirect to the page user was trying to access, or dashboard
+      const from = location.state?.from || "/dashboard";
+      navigate(from, { replace: true });
+    } catch (err) {
+      setError(err.message || "Failed to sign in. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -28,6 +53,12 @@ export default function Login() {
         </div>
 
         <form onSubmit={submit} className="p-6 space-y-4">
+          {error && (
+            <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+              {error}
+            </div>
+          )}
+
           <div>
             <label className="text-sm font-medium text-gray-700">Email</label>
             <input
@@ -35,8 +66,9 @@ export default function Login() {
               value={form.email}
               onChange={(e) => set("email", e.target.value)}
               className="mt-2 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-blue-100"
-              placeholder="admin@keyturn.com"
+              placeholder="admin@keyturn.dev"
               required
+              disabled={loading}
             />
           </div>
 
@@ -49,15 +81,17 @@ export default function Login() {
               className="mt-2 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-blue-100"
               placeholder="••••••••"
               required
+              disabled={loading}
             />
           </div>
 
           <button
             type="submit"
-            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
+            disabled={loading}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <LogIn size={18} />
-            Sign In
+            {loading ? "Signing in..." : "Sign In"}
           </button>
 
           <div className="text-center text-sm text-gray-600">

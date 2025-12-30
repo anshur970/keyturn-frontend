@@ -6,12 +6,15 @@ import {
   CalendarClock,
   Users,
   UserCog,
+  Shield,
   AlertTriangle,
   Receipt,
   Tag,
   LineChart,
   Settings,
 } from "lucide-react";
+import { useAuth } from "../auth/AuthContext";
+import { ROLES } from "../auth/roles";
 
 const items = [
   { to: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
@@ -19,6 +22,7 @@ const items = [
   { to: "/reservations", label: "Reservations", Icon: CalendarClock },
   { to: "/customers", label: "Customers", Icon: Users },
   { to: "/agents", label: "Agents", Icon: UserCog },
+  { to: "/users", label: "User Management", Icon: Shield, adminOnly: true },
   { to: "/damage-reports", label: "Damage Reports", Icon: AlertTriangle },
   { to: "/invoices", label: "Invoices", Icon: Receipt },
   { to: "/rate-plans", label: "Rate Plans", Icon: Tag },
@@ -27,10 +31,15 @@ const items = [
 ];
 
 export default function Sidebar() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === ROLES.ADMIN;
+
+  const visibleItems = items.filter((item) => !item.adminOnly || isAdmin);
+
   return (
     <aside className="w-72 border-r bg-white px-3 py-4">
       <div className="space-y-1">
-        {items.map(({ to, label, Icon }) => (
+        {visibleItems.map(({ to, label, Icon }) => (
           <NavLink
             key={to}
             to={to}
