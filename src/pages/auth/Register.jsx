@@ -1,21 +1,62 @@
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { UserPlus } from "lucide-react";
+import { useAuth } from "../../auth/AuthContext";
 
 export default function Register() {
   const [form, setForm] = useState({
     name: "",
     email: "",
     password: "",
+    confirmPassword: "",
     role: "Customer",
   });
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const { register, isAuthed } = useAuth();
+  const navigate = useNavigate();
+
+  // Redirect if already logged in
+  useEffect(() => {
+    if (isAuthed) {
+      navigate("/dashboard", { replace: true });
+    }
+  }, [isAuthed, navigate]);
 
   const set = (k, v) => setForm((s) => ({ ...s, [k]: v }));
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    // TODO: dispatch(registerThunk(form))
-    console.log("Register:", form);
+    setError("");
+
+    // Validate passwords match
+    if (form.password !== form.confirmPassword) {
+      setError("Passwords do not match");
+      return;
+    }
+
+    // Validate password length
+    if (form.password.length < 4) {
+      setError("Password must be at least 4 characters");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      await register({
+        name: form.name,
+        email: form.email,
+        password: form.password,
+        role: form.role,
+      });
+      // Redirect to dashboard after successful registration
+      navigate("/dashboard", { replace: true });
+    } catch (err) {
+      setError(err.message || "Failed to create account. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -34,6 +75,12 @@ export default function Register() {
         </div>
 
         <form onSubmit={submit} className="p-6 space-y-4">
+          {error && (
+            <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+              {error}
+            </div>
+          )}
+
           <div>
             <label className="text-sm font-medium text-gray-700">Full Name</label>
             <input
@@ -42,6 +89,7 @@ export default function Register() {
               className="mt-2 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-blue-100"
               placeholder="John Admin"
               required
+              disabled={loading}
             />
           </div>
 
@@ -54,6 +102,7 @@ export default function Register() {
               className="mt-2 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-blue-100"
               placeholder="john@keyturn.com"
               required
+              disabled={loading}
             />
           </div>
 
@@ -66,27 +115,44 @@ export default function Register() {
               className="mt-2 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-blue-100"
               placeholder="••••••••"
               required
+              disabled={loading}
             />
           </div>
 
           <div>
-            <label className="text-sm font-medium text-gray-700">Role</label>
+            <label className="text-sm font-medium text-gray-700">Confirm Password</label>
+            <input
+              type="password"
+              value={form.confirmPassword}
+              onChange={(e) => set("confirmPassword", e.target.value)}
+              className="mt-2 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-blue-100"
+              placeholder="••••••••"
+              required
+              disabled={loading}
+            />
+          </div>
+
+          <div>
+            <label className="text-sm font-medium text-gray-700">Account Type</label>
             <select
               value={form.role}
               onChange={(e) => set("role", e.target.value)}
               className="mt-2 w-full rounded-lg border px-3 py-2 text-sm bg-white"
+              disabled={loading}
             >
               <option>Customer</option>
               <option>Agent</option>
             </select>
+            <p className="mt-1 text-xs text-gray-500">Admin role can only be assigned by existing administrators.</p>
           </div>
 
           <button
             type="submit"
-            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
+            disabled={loading}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <UserPlus size={18} />
-            Create Account
+            {loading ? "Creating account..." : "Create Account"}
           </button>
 
           <div className="text-center text-sm text-gray-600">
